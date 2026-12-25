@@ -681,7 +681,7 @@ One piece for each operator.
 |---|---|
 | `flash` | Two flashbangs. Thrown up to 13 m, bursts after 1 s. Anyone within 6.5 m who can see it is blinded: 3 s facing it, 1 s facing away. Yours too, so look away. |
 | `smoke` | Two smoke grenades. A 3.2 m cloud that nobody sees through for 12 s. |
-| `shield` | Stops the first 12 bullets from the front, for the bearer and anyone right behind. Can't run. Carries a pistol. Down while blinded. |
+| `shield` | Stops the first 6 bullets from the front, for the bearer and anyone right behind. Can't run. Carries a pistol. Down while blinded. |
 | `sensor` | Held up while standing still, shows every enemy within 13 m, through walls. No shooting while it is up. |
 
 ## Seeing and hearing
@@ -5246,7 +5246,7 @@ void main() {
     flash: { count: 2, reach: 13, fuse: 10, radius: 6.5, blind: 30, blindAway: 10 },
     smoke: { count: 2, reach: 13, fuse: 10, radius: 3.2, grow: 10, lasts: 120 },
     throwTurns: 5,
-    shield: { arc: 120, stops: 12 },
+    shield: { arc: 120, stops: 6 },
     sensor: { range: 13, settle: 5 },
     noise: { shot: 60, flash: 40, smoke: 14, blast: 200 },
     wallMuffle: 1.8,
