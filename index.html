@@ -5969,7 +5969,7 @@ void main() {
       if (k < 0 || F.solid[k] || (F.door[k] === 1 && !dl) || (F.door[k] === 2 && !dr)) { k = freeTile(F, tx, ty); tx = cx(F, k); ty = cy(F, k); }
       let dx = tx - o.x, dy = ty - o.y, d = Math.sqrt(dx * dx + dy * dy);
       if (d < 0.08) return false;
-      let gx = tx, gy = ty;
+      let gx = tx, gy = ty, fx = null, fy = null;
       if (!walkLine(F, o.x, o.y, tx, ty, dl, dr)) {
         const f = field(F, k, dl, dr);
         let c = tileOf(F, o.x, o.y);
@@ -5989,6 +5989,7 @@ void main() {
           }
           if (b < 0) break;
           c = b;
+          if (fx === null) { fx = cx(F, c); fy = cy(F, c); }
           if (!got || walkLine(F, o.x, o.y, cx(F, c), cy(F, c), dl, dr)) { gx = cx(F, c); gy = cy(F, c); }
           else break;
           got = true;
@@ -5998,7 +5999,19 @@ void main() {
       if (d < 1e-6) return false;
       const v = Math.min(d, RULES.pace[pace].speed / RULES.turnsPerSecond);
       const nx = o.x + dx / d * v, ny = o.y + dy / d * v;
-      if (blocked(F, tileOf(F, nx, ny), 1, dl, dr)) return false;
+      if (blocked(F, tileOf(F, nx, ny), 1, dl, dr)) {
+        // Wedged on a corner the offset lines missed: after thirty seconds standing against it,
+        // step to the first tile of the way, a legal move by the field's own rules, and round it.
+        if (fx !== null && o.still >= 300 && (fx !== gx || fy !== gy)) {
+          const ax = fx - o.x, ay = fy - o.y, ad = Math.sqrt(ax * ax + ay * ay);
+          if (ad > 1e-6) {
+            const av = Math.min(ad, RULES.pace[pace].speed / RULES.turnsPerSecond);
+            const bx = o.x + ax / ad * av, by = o.y + ay / ad * av;
+            if (!blocked(F, tileOf(F, bx, by), 1, dl, dr)) { o.x = bx; o.y = by; o.mx = ax / ad; o.my = ay / ad; return true; }
+          }
+        }
+        return false;
+      }
       o.x = nx; o.y = ny; o.mx = dx / d; o.my = dy / d;
       return true;
     }
@@ -6040,6 +6053,7 @@ void main() {
               const s = route[o.step];
               const ax = s[0] - o.x, ay = s[1] - o.y;
               if (ax * ax + ay * ay < 0.36) { if (o.hold < s[3]) o.hold++; else { o.step++; o.hold = 0; } }
+              else if (o.still >= 300) { o.step++; o.hold = 0; } // the point cannot be reached (it sits inside a wall or a crate): after thirty seconds standing against it, the operator gives up on it and carries on with the route
               if (o.step < route.length) { go = route[o.step]; pace = route[o.step][2]; }
             }
             if (contact) go = null;
@@ -6580,7 +6594,7 @@ const team = {
       }
 
       // In place and nobody in sight: watch the middle, or push toward their door.
-      if (me.routeDone) orders[me.id] = waiting ? { look: at(0, me.id % 2 ? .3 : -.3), sensor: me.kit === 'sensor' } : { go: at(.93, me.id % 2 ? .25 : -.25), pace: 'walk' };
+      if (me.routeDone) orders[me.id] = waiting ? { look: at(0, me.id % 2 ? .3 : -.3), sensor: me.kit === 'sensor' } : { go: at(.93, (me.id + ((view.turn / 200) | 0)) % 2 ? .25 : -.25), pace: 'walk' }; // sweep the far corners in turn: parking on one spot for a whole map helps nobody
     }
     return orders;
   }
@@ -10883,7 +10897,7 @@ const Viewer = (() => {
       `<div class="acts"><button class="two" id="rnext">New series</button><button class="go" id="rroll">Same maps, new luck</button></div>`;
     $('log').onclick = e => { const b = e.target.closest('[data-map]'); if (b) watch(S.played[+b.dataset.map]); }; $('rnext').onclick = () => { fresh(); maps = oneMap(E.drawMaps(seed)[0]); toSetup(); }; $('rroll').onclick = async () => { $('rroll').disabled = true; fresh(); await newSeries(); begin(); };
     $('rrec').onclick = () => copy(JSON.stringify(Object.assign(S.record(), { squadFiles: [pickA, pickB] })), $('rnote'), 'Copied. node run.mjs --replay plays it again.');
-    if (challenge) { const b = document.createElement('button'); b.className = 'two'; b.textContent = `Challenge ${challenge.from || 'them'} back`; b.onclick = () => { const last = W === null ? `Level ${S.score[0]} : ${S.score[1]} on ${E.getFloor(maps[0]).name}` : `${ser.names[W]} beat ${ser.names[1 - W]} ${S.score[W]} : ${S.score[1 - W]} on ${E.getFloor(maps[0]).name}`; chSide = 1 - challenge.side; seed = 1 + Math.floor(Math.random() * 99999); $('chal').hidden = false; $('chname').value = store.get('chname', ''); armChSide(); chSideSeg(); $('chout').value = challengeText(myPayload(last)); }; $('result').querySelector('.acts').prepend(b); }
+    if (challenge) { const b = document.createElement('button'); b.className = 'two'; b.textContent = `Challenge ${challenge.from || 'them'} back`; b.onclick = async () => { const last = W === null ? `Level ${S.score[0]} : ${S.score[1]} on ${E.getFloor(maps[0]).name}` : `${ser.names[W]} beat ${ser.names[1 - W]} ${S.score[W]} : ${S.score[1 - W]} on ${E.getFloor(maps[0]).name}`; chSide = 1 - challenge.side; seed = 1 + Math.floor(Math.random() * 99999); $('chal').hidden = false; $('chname').value = store.get('chname', ''); armChSide(); chSideSeg(); $('chout').value = await challengeText(myPayload(last)); }; $('result').querySelector('.acts').prepend(b); }
     heads(true); show('result');
   }
   function marks() { const N = M.frames.length - 1; $('seek').max = N; $('marks').innerHTML = M.events.filter(e => e.kind === 'down' || e.kind === 'open').map(e => `<i class="${cls[e.kind === 'down' ? e.killer.side : e.side]}${e.kind === 'open' ? ' door' : ''}" style="left:${e.t / N * 100}%"></i>`).join(''); }
@@ -10925,6 +10939,15 @@ const Viewer = (() => {
   // chosen map by map in the break, which is where a series on one building is won.
   const b64e = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const b64d = s => JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/')))));
+  // A squad whose code is a built-in's code (comments and spacing aside) travels as that built-in's name:
+  // the challenge stays a short link instead of carrying the whole source.
+  const stripComments = code => { let out = '', i = 0, q = null; while (i < code.length) { const c = code[i], n = code[i + 1]; if (q) { out += c; if (c === '\\') { out += code[i + 1] || ''; i += 2; continue; } if (c === q) q = null; i++; continue; } if (c === '"' || c === "'" || c === '`') { q = c; out += c; i++; continue; } if (c === '/' && n === '/') { while (i < code.length && code[i] !== '\n') i++; continue; } if (c === '/' && n === '*') { i += 2; while (i < code.length && !(code[i] === '*' && code[i + 1] === '/')) i++; i += 2; continue; } out += c; i++; } return out; };
+  const codeKey = code => stripComments(String(code)).replace(/\s+/g, ' ').trim();
+  const matchBuiltIn = code => { const k = codeKey(code); return BUILT.find(b => codeKey(b.code) === k) || null; };
+  const bytesToB64 = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const b64ToBytes = s => { const b = atob(s.replace(/-/g, '+').replace(/_/g, '/')); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+  async function deflateText(t) { const buf = await new Response(new Blob([t]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer(); return new Uint8Array(buf); }
+  async function inflateText(u) { return await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate'))).text(); }
   function parseChallenge(raw) {
     try {
       let s = String(raw || '').trim(); const i = s.indexOf('#c='); if (i >= 0) s = s.slice(i + 3); if (s.startsWith('TD2.')) s = s.slice(4);
@@ -10934,14 +10957,29 @@ const Viewer = (() => {
       p.side = p.side === 1 ? 1 : 0; return p;
     } catch (e) { return null; }
   }
-  function challengeText(p) { return p.code ? 'TD2.' + b64e(p) : location.origin + location.pathname + '#c=' + b64e(p); }
+  function checkPayload(p) {
+      if (!p || p.v !== 2 || !p.squad) return null;
+      if (p.squad !== 'custom' && !BUILT.some(b => b.id === p.squad)) return null;
+      if (p.squad === 'custom' && !(typeof p.code === 'string' && p.code.length > 10)) return null;
+      p.side = p.side === 1 ? 1 : 0; return p;
+  }
+  async function parseChallengeAny(raw) {
+    const s = String(raw || '').trim();
+    if (s.startsWith('TD2Z.')) { try { return checkPayload(JSON.parse(await inflateText(b64ToBytes(s.slice(5))))); } catch (e) { return null; } }
+    return parseChallenge(s);
+  }
+  async function challengeText(p) {
+    if (!p.code) return location.origin + location.pathname + '#c=' + b64e(p);
+    if (typeof CompressionStream === 'function') { try { return 'TD2Z.' + bytesToB64(await deflateText(JSON.stringify(p))); } catch (e) { /* fall through to plain */ } }
+    return 'TD2.' + b64e(p);
+  }
   function myPayload(last) {
     const id = chSide === 0 ? pickA : pickB, q = squad(id);
     const p = { v: 2, from: $('chname').value.trim() || 'A friend', squad: id, sname: q.name, side: chSide, map: maps[0], seed };
-    if (q.code && !q.make) { p.squad = 'custom'; p.code = q.code; }
+    if (q.code && !q.make) { const hit = matchBuiltIn(q.code); if (hit) p.squad = hit.id; else { p.squad = 'custom'; p.code = q.code; } }
     if (last) p.last = last; return p;
   }
-  function renderChallenge() { $('chout').value = challengeText(myPayload()); }
+  async function renderChallenge() { $('chout').value = await challengeText(myPayload()); }
   async function applyChallenge(p) {
     challenge = p; foe = p.code ? { name: p.sname || 'Challenger', code: p.code } : null;
     const foeId = p.code ? 'foe' : p.squad;
@@ -10962,7 +11000,7 @@ const Viewer = (() => {
   $('chname').oninput = () => { store.set('chname', $('chname').value.trim()); renderChallenge(); };
   $('chmake').onclick = renderChallenge;
   $('chcopy').onclick = () => copy($('chout').value, $('chstatus'), 'Copied. Send it to your friend.');
-  $('chaccept').onclick = async () => { const p = parseChallenge($('chin').value); if (!p) { $('chinstatus').style.color = '#ff9a9f'; text($('chinstatus'), 'That does not parse as a challenge. Paste the whole link or the whole TD2. code.'); return; } text($('chinstatus'), ''); await applyChallenge(p); };
+  $('chaccept').onclick = async () => { const p = await parseChallengeAny($('chin').value); if (!p) { $('chinstatus').style.color = '#ff9a9f'; text($('chinstatus'), 'That does not parse as a challenge. Paste the whole link or the whole TD2. code.'); return; } text($('chinstatus'), ''); await applyChallenge(p); };
 
   document.addEventListener('click', e => { const b = e.target.closest('[data-copy]'); if (b) copy(b.dataset.copy === 'prompt' ? $('prompt').textContent.trim() : b.closest('.bar').nextElementSibling.textContent, b.parentElement.querySelector('[role=status]')); if (e.target.closest('[data-close]')) e.target.closest('.sheet').hidden = true; });
   $('oguide').onclick = () => { $('guide').hidden = false; $('guide').scrollTop = 0; }; $('olab').onclick = () => { $('lab').hidden = false; };
