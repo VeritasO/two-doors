@@ -77,6 +77,13 @@ h1,h2,h3,.c{font-family:var(--cond);font-style:italic;font-weight:800;text-trans
 .team{position:relative;border:1px solid var(--line);border-top:3px solid var(--c);background:#0a1020;padding:7px 9px 9px;display:grid;gap:5px;align-content:start}
 .team select{appearance:none;-webkit-appearance:none;border:0;background:none;width:100%;font-family:var(--cond);font-style:italic;font-weight:800;font-size:25px;text-transform:uppercase;color:var(--c);padding:0 18px 0 0;height:32px;line-height:32px}
 .team select option{background:#0e1426;color:var(--ink);font:16px var(--text);text-transform:none}
+.team .seg button{min-height:34px;font-size:15px;padding:0 4px}
+.team .blab{font-size:12.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+#chbar{border:1px solid var(--amber);background:#1a1607;padding:8px 10px;display:grid;gap:6px}
+#chbar p{margin:0;font-size:15px}
+#chbar .acts{grid-template-columns:1fr auto}
+.chtext{width:100%;height:104px;background:#070b17;border:1px solid var(--line);font:13.5px/1.5 ui-monospace,Menlo,Consolas,monospace;padding:10px;resize:vertical;white-space:pre-wrap;overflow-wrap:anywhere}
+#chname{background:#141c35;border:1px solid var(--line);min-height:46px;padding:0 10px;flex:1;min-width:160px}
 .team::after{content:"";position:absolute;right:10px;top:19px;border:5px solid transparent;border-top-color:var(--dim);pointer-events:none}
 .team .how{display:flex;align-items:center;gap:6px;font-weight:600;font-size:15px}
 .team .how svg{width:19px;height:19px;color:var(--amber);flex:none}
@@ -141,9 +148,11 @@ h1,h2,h3,.c{font-family:var(--cond);font-style:italic;font-weight:800;text-trans
 <div id="corner"><claude-share></claude-share></div>
 <div id="dock">
  <section class="card" id="setup" hidden aria-label="Set up a match">
-  <div id="pair"><div class="team blue"><select id="ta" aria-label="Blue squad"></select><div class="how" id="ha"></div><div class="kit" id="ka"></div><p id="pa"></p></div><div class="team red"><select id="tb" aria-label="Red squad"></select><div class="how" id="hb"></div><div class="kit" id="kb2"></div><p id="pb"></p></div></div>
+  <div id="chbar" hidden></div>
+  <div id="pair"><div class="team blue"><select id="ta" aria-label="Blue squad"></select><div class="how" id="ha"></div><div class="kit" id="ka"></div><p id="pa"></p><span class="blab">Breach protocol</span><div class="seg" id="ba" role="group" aria-label="Blue breach protocol"></div></div><div class="team red"><select id="tb" aria-label="Red squad"></select><div class="how" id="hb"></div><div class="kit" id="kb2"></div><p id="pb"></p><span class="blab">Breach protocol</span><div class="seg" id="bb" role="group" aria-label="Red breach protocol"></div></div></div>
   <div id="pick"><div class="seg" id="floors" role="group" aria-label="Building"></div><button class="two" id="dice" title="Same squads, new luck">Reroll</button></div>
   <div class="acts"><button class="two" id="oguide">Rules</button><button class="two" id="olab">Your squad</button><button class="go" id="start">Breach</button></div>
+  <button class="two" id="ochal" style="width:100%">Challenge a friend</button>
  </section>
  <section class="card" id="play" hidden aria-label="Playback">
   <button class="ic" id="pp" aria-label="Pause"></button><div id="line"><div id="marks"></div><input type="range" id="seek" min="0" max="100" step="0.1" value="0" aria-label="Match time"></div><button class="ic" id="again" aria-label="Restart the match"></button>
@@ -158,6 +167,17 @@ h1,h2,h3,.c{font-family:var(--cond);font-style:italic;font-weight:800;text-trans
  <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Your squad's code"></textarea>
  <div class="bar"><button class="go" id="fight">Watch it fight</button><label for="versus">against</label><select id="versus"></select><button class="two" id="bench">Test against all six</button></div>
  <div id="say" role="status"></div><div class="vs" id="bars"></div>
+</div></section>
+<section class="sheet" id="chal" hidden aria-label="Challenge a friend"><header><h2>Challenge a friend</h2><button class="two" data-close>Close</button></header><div class="in">
+ <p>Pick your squad and your breach protocol on the match screen — Blue is your side — then send a challenge. Your friend opens it, your squad is waiting for them as Red, and they pick theirs and breach. No accounts, no server: the challenge <i>is</i> the message.</p>
+ <div class="bar"><label for="chname">Your name</label><input id="chname" type="text" maxlength="24" placeholder="A friend" autocomplete="off"></div>
+ <div class="bar"><button class="go" id="chmake">Make my challenge</button><span id="chstatus" role="status"></span></div>
+ <textarea class="chtext" id="chout" readonly aria-label="Your challenge link or code" placeholder="Your challenge link will appear here"></textarea>
+ <div class="bar"><button class="two" id="chcopy">Copy it</button></div>
+ <h3>Got a challenge?</h3>
+ <p>Paste a challenge code here and accept it. A challenge link opens on its own — no pasting needed.</p>
+ <textarea class="chtext" id="chin" aria-label="Paste a challenge code" placeholder="TD1.… or a full challenge link"></textarea>
+ <div class="bar"><button class="go" id="chaccept">Accept challenge</button><span id="chinstatus" role="status"></span></div>
 </div></section>
 <section class="sheet" id="guide" hidden aria-label="Rules"><header><h2>Rules</h2><button class="two" data-close>Close</button></header><div class="in" id="guidein"><p>Copy the prompt into any AI and it gets everything on this page, plus a small squad to start from. Paste what it writes under Your squad.</p><div class="bar"><button class="go" data-copy="prompt">Copy the prompt</button><span role="status"></span></div><h3>The match</h3>
 <p>Two squads of five. One big building with two doors, one at each end. Each squad starts outside its own door and has to put the whole other squad down. Nobody steers anyone: your code writes a plan before the match, then gives orders ten times a second.</p>
@@ -8637,6 +8657,7 @@ const Viewer = (() => {
         else { const t = E.seat(q.make, F, seed); names[s] = t.name; seats[s] = { turn: v => t.turn(v) }; plans[s] = t.plan(m.brief(s)); }
       } catch (e) { names[s] = names[s] || 'Your squad'; seats[s] = seats[s] || {}; plans[s] = null; if (e.fatal || !seats[s].turn) m.forfeit(s, e.message); else m.strike(s, 'plan() failed: ' + e.message); }
     }
+    if (opt.breach) for (let s = 0; s < 2; s++) { const br = opt.breach[s]; if (br && br !== 'plan' && plans[s]) { if (br === 'charge' && plans[s].breach !== 'charge') plans[s].wait = false; plans[s].breach = br; } }
     m.start(plans[0], plans[1]); let n = 0;
     while (!m.over) {
       const o = [null, null];
@@ -8649,7 +8670,8 @@ const Viewer = (() => {
 
   // ------------------------------------------------------------------ view
   let viewer, M = null, state = 'setup', busy = false, pickA = store.get('a', 'thunderclap'), pickB = store.get('b', 'night-latch'), floor = store.get('floor', 0), seed = store.get('seed', 80);
-  const squad = id => id === 'mine' && mine ? { id: 'mine', name: mineName, code: mine } : BUILT.find(b => b.id === id) || six[0];
+  let breachA = store.get('ba', 'plan'), breachB = store.get('bb', 'plan'), challenge = null, foe = null, paintBA = null, paintBB = null, paintFloor = null;
+  const squad = id => id === 'mine' && mine ? { id: 'mine', name: mineName, code: mine } : id === 'foe' && foe ? { id: 'foe', name: foe.name, code: foe.code } : BUILT.find(b => b.id === id) || six[0];
 
   function show(st) {
     state = st; $('setup').hidden = st !== 'setup'; $('play').hidden = st !== 'play'; $('result').hidden = st !== 'result'; $('top').hidden = st === 'setup'; $('corner').hidden = st !== 'setup'; $('feed').innerHTML = ''; room(); requestAnimationFrame(room);
@@ -8657,13 +8679,13 @@ const Viewer = (() => {
   function room() { const d = $('dock').getBoundingClientRect(), t = $('top').hidden ? { height: 0 } : $('top').getBoundingClientRect(); const used = innerHeight - d.top, aside = state === 'result' && innerHeight <= 560 && innerWidth >= 700; if (aside) viewer.setInset(t.height, 8, $('result').offsetWidth + 8); else viewer.setInset(state === 'setup' ? 26 : t.height, state === 'result' ? Math.min(used, innerHeight * .55) : state === 'setup' ? used + 12 : used); $('feed').style.bottom = used + 8 + 'px'; }
   addEventListener('resize', room);
 
-  function options(sel, value, own) { sel.innerHTML = six.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join('') + `<option value="starter">${esc(starter.name)}</option>` + (own && mine ? `<option value="mine">${esc(mineName)} (yours)</option>` : ''); sel.value = value; if (!sel.value) sel.value = six[0].id; }
+  function options(sel, value, own) { sel.innerHTML = six.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join('') + `<option value="starter">${esc(starter.name)}</option>` + (own && mine ? `<option value="mine">${esc(mineName)} (yours)</option>` : '') + (own && foe ? `<option value="foe">${esc(foe.name)} (challenger)</option>` : ''); sel.value = value; if (!sel.value) sel.value = six[0].id; }
   function lists() { options($('ta'), pickA, true); options($('tb'), pickB, true); options($('versus'), $('versus').value || 'hammerfall', false); $('from').innerHTML = `<option value="">Choose a squad to load</option>` + [starter, ...six].map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join(''); }
   function seg(el, items, get, set) { el.innerHTML = items.map(([v, l]) => `<button data-v="${v}">${l}</button>`).join(''); const paint = () => { for (const b of el.children) { const on = b.dataset.v === String(get()); b.className = on ? 'on' : ''; b.setAttribute('aria-pressed', on); } }; el.onclick = e => { const b = e.target.closest('button'); if (b) { set(b.dataset.v); paint(); } }; paint(); return paint; }
 
   async function prepare() { // run the whole match now, then show the plans
     if (busy) { prepare.again = true; return; } busy = true; $('start').disabled = true;
-    do { prepare.again = false; store.set('a', pickA); store.set('b', pickB); store.set('floor', floor); store.set('seed', seed); M = await runMatch(squad(pickA), squad(pickB), { floor, seed }); } while (prepare.again);
+    do { prepare.again = false; store.set('a', pickA); store.set('b', pickB); store.set('floor', floor); store.set('seed', seed); store.set('ba', breachA); store.set('bb', breachB); M = await runMatch(squad(pickA), squad(pickB), { floor, seed, breach: [breachA, breachB] }); } while (prepare.again);
     viewer.briefing = true; viewer.play(false); viewer.load(M); viewer.auto(); busy = false; $('start').disabled = false; plans(); roster();
   }
   function plans() { [['ha', 'ka', 'pa'], ['hb', 'kb2', 'pb']].forEach(([h, k, p], s) => { const q = M.plans[s]; $(h).innerHTML = ICON[q.breach] + `<span>${HOW[q.breach]}</span>`; $(k).innerHTML = q.kit.map(x => `<span title="${x}">${ICON[x]}</span>`).join(''); text($(p), q.note || 'No note from this squad.'); }); text($('nb'), M.names[0]); text($('nr'), M.names[1]); }
@@ -8715,14 +8737,59 @@ const Viewer = (() => {
     const x = explain(M), W = M.result.winner, pr = M.problems.map((p, s) => p.length && [pickA, pickB][s] === 'mine' ? [s, p] : null).filter(Boolean);
     $('result').innerHTML = `<div class="${W === null ? '' : cls[W]}"><h2 style="color:${W === null ? 'var(--ink)' : 'var(--c)'}">${x.head}</h2><p style="margin:4px 0 0">${esc(x.line)}</p></div>` + (x.out.length ? `<ul class="why">${x.out.map(([s, t]) => `<li class="${cls[s]}">${esc(t)}</li>`).join('')}</ul>` : '') +
       `<div id="nums">${x.nums.map(r => r.map(c => `<span>${esc(c)}</span>`).join('')).join('')}</div>` + pr.map(([s, p]) => `<p style="color:#ffb1b5;font-size:14.5px">${esc(M.names[s])}'s code: ${esc(p.slice(0, 4).join('; '))}</p>`).join('') +
-      `<div class="acts"><button class="two" id="rwatch">Replay</button><button class="two" id="rnext">New match</button><button class="go" id="rroll">Rematch</button></div>` +
+      `<div class="acts"><button class="two" id="rwatch">Replay</button><button class="two" id="rnext">New match</button><button class="go" id="rroll">Rematch</button></div>` + (challenge ? `<button class="go" id="rback" style="width:100%">Challenge ${esc(challenge.from)} back</button>` : '') +
       (x.downs.length ? `<div id="falls">${x.downs.map(e => `<div><time>${clock(e.t)}</time><span class="${cls[e.killer.side]}">${e.killer.how === 'blast' ? `<b>${who(e.side, e.op)}</b>, ${how(e.killer)}` : `<b>${who(e.killer.side, e.killer.by)}</b> drops ${who(e.side, e.op)} at ${Math.round(e.killer.range)} m, ${how(e.killer)}`}</span></div>`).join('')}</div>` : '');
-    $('rwatch').onclick = () => watch(); $('rnext').onclick = () => toSetup(); $('rroll').onclick = async () => { seed = 1 + Math.floor(Math.random() * 99999); await prepare(); watch(); }; show('result');
+    $('rwatch').onclick = () => watch(); $('rnext').onclick = () => toSetup(); $('rroll').onclick = async () => { seed = 1 + Math.floor(Math.random() * 99999); await prepare(); watch(); };
+    const rb = $('rback'); if (rb) rb.onclick = () => { const r = M.result, last = r.winner === null ? `${M.names[0]} and ${M.names[1]} finished level, ${r.standing[0]} to ${r.standing[1]} standing, on ${E.getFloor(M.floor).name}` : `${M.names[r.winner]} beat ${M.names[1 - r.winner]}, ${r.standing[r.winner]} to ${r.standing[1 - r.winner]} standing, on ${E.getFloor(M.floor).name}`; renderChallenge(myPayload({ seed: 1 + Math.floor(Math.random() * 99999), last })); }; show('result');
   }
   function marks() { const N = M.frames.length - 1; $('seek').max = N; $('marks').innerHTML = M.events.filter(e => e.kind === 'down' || e.kind === 'open').map(e => `<i class="${cls[e.kind === 'down' ? e.killer.side : e.side]}${e.kind === 'open' ? ' door' : ''}" style="left:${e.t / N * 100}%"></i>`).join(''); }
   function pp() { $('pp').innerHTML = viewer.playing ? ICON.pause : ICON.play; $('pp').setAttribute('aria-label', viewer.playing ? 'Pause' : 'Play'); }
   function watch() { viewer.briefing = false; viewer.seek(0); viewer.auto(); marks(); units.forEach(u => { u.last = ''; }); show('play'); viewer.play(true); pp(); }
   function toSetup() { viewer.play(false); viewer.view = 'all'; if (eyes) eyes(); show('setup'); prepare(); }
+
+  // ------------------------------------------------------------- challenge
+  // Async multiplayer with no server: a challenge is a link (built-in squads)
+  // or a copyable code (custom squads carry their code inside it). Whoever
+  // opens it finds the challenger waiting as Red and picks Blue for themselves.
+  const BLAB = { plan: 'its own breach', pick: 'Pick (7 s, quiet)', ram: 'Ram (2 s, loud)', charge: 'Charge (4 s, blast)' };
+  const b64e = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const b64d = s => JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/')))));
+  function myPayload(extra) {
+    const q = squad(pickA), p = Object.assign({ v: 1, from: ($('chname').value || '').trim().slice(0, 24), squad: q.id, sname: q.name, breach: breachA, floor, seed }, extra || {});
+    if (q.code && !q.make) { p.squad = 'custom'; p.code = q.code; }
+    return p;
+  }
+  function renderChallenge(p) {
+    const enc = b64e(p);
+    if (p.code) { $('chout').value = 'TD1.' + enc; text($('chstatus'), 'Your squad is custom code, so this challenge is a code, not a link. Send the whole thing.'); }
+    else { $('chout').value = location.href.split('#')[0] + '#c=' + enc; text($('chstatus'), 'Challenge ready. Copy it and send it to your friend.'); }
+    $('chal').hidden = false;
+  }
+  function parseChallenge(raw) {
+    let s = String(raw || '').trim(); if (!s) return null;
+    const i = s.indexOf('#c='); if (i >= 0) s = s.slice(i + 3);
+    if (s.startsWith('TD1.')) s = s.slice(4);
+    s = s.trim().split(/\s/)[0];
+    try { const p = b64d(s); return p && p.v === 1 && (p.code || p.squad) ? p : null; } catch (e) { return null; }
+  }
+  async function applyChallenge(p) {
+    if (p.code) { foe = { name: String(p.sname || 'Challenger').slice(0, 24), code: String(p.code) }; pickB = 'foe'; }
+    else if (BUILT.some(b => b.id === p.squad)) pickB = p.squad; else return false;
+    breachB = ['pick', 'ram', 'charge'].includes(p.breach) ? p.breach : 'plan';
+    if (Number.isInteger(p.floor) && E.FLOORS[p.floor]) floor = p.floor;
+    if (Number.isInteger(p.seed)) seed = p.seed;
+    challenge = { from: String(p.from || '').slice(0, 24) || 'A friend', last: typeof p.last === 'string' ? p.last.slice(0, 140) : null };
+    lists(); if (paintBB) paintBB(); if (paintFloor) paintFloor();
+    $('chbar').innerHTML = `<p><b>${esc(challenge.from)}</b> challenges you: Red fields <b>${esc(squad(pickB).name)}</b> with ${esc(BLAB[breachB])} on <b>${esc(E.getFloor(floor).name)}</b>.${challenge.last ? `<br>Last time: ${esc(challenge.last)}` : ''}<br>You are Blue — pick your squad and your breach protocol, then press Breach.</p><div class="acts"><span></span><button class="two" id="chclear">Clear challenge</button></div>`;
+    $('chbar').hidden = false;
+    $('chclear').onclick = () => { challenge = null; foe = null; pickB = 'night-latch'; $('chbar').hidden = true; lists(); prepare(); };
+    $('chal').hidden = true; show('setup'); await prepare(); room();
+    return true;
+  }
+  $('ochal').onclick = () => { $('chal').hidden = false; };
+  $('chmake').onclick = () => { store.set('chname', ($('chname').value || '').trim()); renderChallenge(myPayload()); };
+  $('chcopy').onclick = () => { if ($('chout').value) copy($('chout').value, $('chstatus')); };
+  $('chaccept').onclick = async () => { const p = parseChallenge($('chin').value); if (!p) { $('chinstatus').className = 'bad'; text($('chinstatus'), 'That does not parse as a challenge. Paste the whole link or the whole TD1. code.'); return; } text($('chinstatus'), ''); await applyChallenge(p); };
 
   // ------------------------------------------------------------------- lab
   const lab = t => { $('say').className = ''; text($('say'), t); };
@@ -8755,13 +8822,16 @@ const Viewer = (() => {
     catch (e) { text($('waitp'), 'This browser could not start 3D graphics, so the match cannot be shown here.'); console.error(e); return; }
     window.TD_VIEWER = viewer; $('code').value = saved && saved.code || mine || starter.code; if (saved && saved.lab) $('lab').hidden = false;
     lists(); $('ta').onchange = e => { pickA = e.target.value; prepare(); }; $('tb').onchange = e => { pickB = e.target.value; prepare(); };
-    seg($('floors'), E.FLOORS.map((f, i) => [i, f.name]), () => floor, v => { floor = +v; prepare(); }); $('dice').onclick = () => { seed = 1 + Math.floor(Math.random() * 99999); prepare(); };
+    $('chname').value = store.get('chname', '');
+    paintBA = seg($('ba'), [['plan', 'Own'], ['pick', 'Pick'], ['ram', 'Ram'], ['charge', 'Charge']], () => breachA, v => { breachA = v; prepare(); });
+    paintBB = seg($('bb'), [['plan', 'Own'], ['pick', 'Pick'], ['ram', 'Ram'], ['charge', 'Charge']], () => breachB, v => { breachB = v; prepare(); });
+    paintFloor = seg($('floors'), E.FLOORS.map((f, i) => [i, f.name]), () => floor, v => { floor = +v; prepare(); }); $('dice').onclick = () => { seed = 1 + Math.floor(Math.random() * 99999); prepare(); };
     $('start').onclick = () => { if (!busy) watch(); }; $('again').innerHTML = ICON.again; $('again').onclick = () => { viewer.seek(0); viewer.play(true); pp(); };
     $('pp').onclick = () => { if (!viewer.playing && viewer.time >= viewer.match.frames.length - 1) viewer.seek(0); viewer.play(!viewer.playing); pp(); };
     $('seek').oninput = e => { const p = viewer.playing; viewer.play(false); viewer.seek(+e.target.value); pp(); void p; };
     seg($('speed'), [[.5, '½×'], [1, '1×'], [2, '2×'], [4, '4×']], () => viewer.speed, v => { viewer.speed = +v; }); eyes = seg($('eyes'), [['all', 'All'], [0, 'Blue sees'], [1, 'Red sees']], () => viewer.view, v => { viewer.view = v === 'all' ? v : +v; });
     $('cam').onclick = () => { if (viewer.mode === 'free') viewer.auto(); else viewer.freeCam(); }; $('back').onclick = toSetup;
-    requestAnimationFrame(() => setTimeout(async () => { show('setup'); await prepare(); room(); $('wait').hidden = true; window.TD_READY = true; }, 30));
+    requestAnimationFrame(() => setTimeout(async () => { show('setup'); await prepare(); room(); $('wait').hidden = true; window.TD_READY = true; const hp = location.hash.startsWith('#c=') ? parseChallenge(location.hash) : null; if (hp) { history.replaceState(null, '', location.pathname + location.search); await applyChallenge(hp); } }, 30));
     const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => ({ code: $('code').value, lab: !$('lab').hidden }));
   }
   const hot = window.claude && window.claude.hot; if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data);
