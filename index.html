@@ -449,7 +449,7 @@ select option{background:#0e1426;color:var(--ink);font:16px var(--text);text-tra
 <li><code>map.id</code>, <code>map.name</code>, <code>map.shape</code>: <code>hall</code>, <code>big</code>, <code>square</code>, <code>long</code> or <code>wide</code>.</li>
 <li><code>map.rows</code>: one letter per square metre. <code>#</code> wall, <code>o</code> low cover, <code>.</code> floor, <code>,</code> yard, <code>D</code> door. <code>map.left</code> and <code>map.bottom</code> are the position of its first corner, or use <code>tile(x, y)</code>.</li>
 </ul>
-<p>Write places as a share of the building, like <code>[map.inside.right * 0.4, 0]</code>, and one plan fits all of them. Walls stop feet, eyes and bullets. Low cover stops feet only, and an operator with it between them and the shooter is hit half as often.</p>
+<p>Write places as a share of the building, like <code>[map.inside.right * 0.4, 0]</code>, and one plan fits all of them. Walls stop feet, eyes and bullets. Low cover stops feet only, and an operator with it between them and the shooter is hit about a third as often.</p>
 <h3>The breach</h3>
 <p>Set in the plan, before the map. It is the same choice for both sides and it costs time or silence.</p>
 <div class="scroll"><table>
@@ -836,7 +836,7 @@ Don't learn them by heart. Your code gets the map as `map`, and the same thing a
 - `map.id`, `map.name`, `map.shape`: `hall`, `big`, `square`, `long` or `wide`.
 - `map.rows`: one letter per square metre. `#` wall, `o` low cover, `.` floor, `,` yard, `D` door. `map.left` and `map.bottom` are the position of its first corner, or use `tile(x, y)`.
 
-Write places as a share of the building, like `[map.inside.right * 0.4, 0]`, and one plan fits all of them. Walls stop feet, eyes and bullets. Low cover stops feet only, and an operator with it between them and the shooter is hit half as often.
+Write places as a share of the building, like `[map.inside.right * 0.4, 0]`, and one plan fits all of them. Walls stop feet, eyes and bullets. Low cover stops feet only, and an operator with it between them and the shooter is hit about a third as often.
 
 ## The breach
 
@@ -5396,7 +5396,7 @@ void main() {
 
   // ------------------------------------------------------------------ rules
   const RULES = {
-    version: '2.1',
+    version: '2.2',
     turnsPerSecond: 10,
     matchTurns: 900,
     squad: 5,
@@ -5414,7 +5414,7 @@ void main() {
     react: { ahead: 2, aside: 4, aheadCone: 60 },
     rifle: { damage: 34, every: 2, mag: 20, reload: 20 },
     pistol: { damage: 25, every: 4, mag: 12, reload: 14 },
-    hit: { near: 4, nearChance: 0.9, far: 26, farChance: 0.12, cover: 0.5, runner: 0.75 },
+    hit: { near: 4, nearChance: 0.9, far: 26, farChance: 0.12, cover: 0.35, runner: 0.75 },
     breach: {
       pick: { turns: 70, noise: 4 },
       ram: { turns: 20, noise: 34 },
@@ -13095,8 +13095,8 @@ const Sound = (() => {
   // ------------------------------------------- what the setup screen is set up for
   const MAPNAME = id => E.getFloor(id).name, INMAP = id => (Buildings.number(id) ? '' : 'the ') + MAPNAME(id), dayWord = r => r.w === 1 ? `won ${r.s[0]}\u2013${r.s[1]}` : r.w === 0 ? `lost ${r.s[0]}\u2013${r.s[1]}` : `level ${r.s[0]}\u2013${r.s[1]}`;
   function restore() { who4 = store.get('who', '0'); pickA = fixPick(store.get('a', 'thunderclap')); pickB = fixPick(store.get('b', 'night-latch')); seed = store.get('seed', 81); maps = dealt(store.get('maps', null)); lists(); if (sidesSeg) sidesSeg(); }
-  function leaveMode() { if (!mode) return; mode = null; E.RULES.apart.keep = 2; restore(); paintBar(); }
-  function enter(m) { if (live) quitLive(false); if (challenge) dropChallenge(); mode = m; E.RULES.apart.keep = m && m.kind === 'reel' && m.reel.rules !== E.RULES.version ? 0 : 2; clockId++; viewer.play(false); }
+  function leaveMode() { if (!mode) return; mode = null; E.RULES.apart.keep = 2; E.RULES.hit.cover = 0.35; restore(); paintBar(); }
+  function enter(m) { if (live) quitLive(false); if (challenge) dropChallenge(); mode = m; { const rv = m && m.kind === 'reel' ? m.reel.rules : E.RULES.version; E.RULES.apart.keep = rv === '2.0' ? 0 : 2; E.RULES.hit.cover = rv === '2.2' ? 0.35 : 0.5; } clockId++; viewer.play(false); }
   // The bar over the setup: who is on the other side and what it is about, with the measured line for the squad you would bring.
   function paintBar() {
     const bar = $('chbar'), out = t => `<button class="two" id="chclear">${t}</button>`, lock = !!mode; $('setup').classList.toggle('locked', lock); $('setup').classList.toggle('free', solo()); $('ta').disabled = lock && mode.kind === 'reel'; $('tb').disabled = lock && !solo(); let html = '';
