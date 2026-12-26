@@ -521,6 +521,7 @@ select option{background:#0e1426;color:var(--ink);font:16px var(--text);text-tra
 <li>At 4 m a steady shot hits 90% of the time, falling to 12% at 26 m.</li>
 <li>A rifle does 34 damage, 5 shots a second, 20 rounds, 2 s to reload. A pistol does 25.</li>
 <li>Nobody fires through a squad mate. Standing in a line wastes guns. They can fire over a shield bearer.</li>
+<li>Once your door is open, squad mates keep 2 metres apart, unless a shield covers them — behind a shield they may stay close.</li>
 <li>Blinded operators can&#39;t see or shoot.</li>
 </ul>
 <h3>Your code</h3>
@@ -875,6 +876,7 @@ Operators shoot by themselves. Whoever sees an enemy turns to them, takes 0.2 s 
 - At 4 m a steady shot hits 90% of the time, falling to 12% at 26 m.
 - A rifle does 34 damage, 5 shots a second, 20 rounds, 2 s to reload. A pistol does 25.
 - Nobody fires through a squad mate. Standing in a line wastes guns. They can fire over a shield bearer.
+- Once your door is open, squad mates keep 2 metres apart, unless a shield covers them — behind a shield they may stay close.
 - Blinded operators can't see or shoot.
 
 ## Your code
@@ -5394,7 +5396,7 @@ void main() {
 
   // ------------------------------------------------------------------ rules
   const RULES = {
-    version: '2.0',
+    version: '2.1',
     turnsPerSecond: 10,
     matchTurns: 900,
     squad: 5,
@@ -5424,6 +5426,8 @@ void main() {
     throwTurns: 5,
     shield: { arc: 120, stops: 6 },
     sensor: { range: 13, settle: 5 },
+    // how far apart squad mates stay unless a shield covers them: metres kept, metres behind a shield that count as covered, metres a turn when stepping back
+    apart: { keep: 2, shield: 2.5, step: 0.1 },
     noise: { shot: 60, flash: 40, smoke: 14, blast: 200 },
     wallMuffle: 1.8,
     strikes: 10,
@@ -6029,7 +6033,7 @@ void main() {
         ammo: (kit === 'shield' ? RULES.pistol : RULES.rifle).mag,
         reload: 0, blind: 0, busy: 0, cool: 0, still: 0, steady: 100, hot: 0, pace: 'still',
         see: [0, 0, 0, 0, 0], lost: [99, 99, 99, 99, 99], need: [0, 0, 0, 0, 0], seen: [false, false, false, false, false],
-        step: 0, hold: 0, sensor: 0, way: null, hurtFrom: null, work: false, aimAt: -1, quiet: 0, shots: 0, hits: 0, downs: 0
+        step: 0, hold: 0, sensor: 0, way: null, hurtFrom: null, held: 0, safe: false, mx: 1, my: 0, work: false, aimAt: -1, quiet: 0, shots: 0, hits: 0, downs: 0
       })));
       doors[0] = { state: 'shut', work: 0, worked: -9 }; doors[1] = { state: 'shut', work: 0, worked: -9 };
       if (people) people.start();
@@ -6144,7 +6148,37 @@ void main() {
     }
     function note(side, text) { if (problems[side].length < 40 && problems[side].indexOf(text) < 0) problems[side].push(text); }
 
-    function goTo(side, o, tx, ty, pace) {
+    // Squad mates keep their distance once their door is open. Three habits, and one exception: behind a shield they may close up.
+    //   1. nobody walks up behind a mate who is going the same way: the one behind waits for the gap
+    //   2. told to go to where a mate is standing, they stop short of them
+    //   3. standing too close, they step back, slowly. A place somebody was sent to is theirs: they stay on it
+    const within = (p, x, y, r) => (p[0] - x) * (p[0] - x) + (p[1] - y) * (p[1] - y) < r * r;
+    // Is somebody at this place holding a shield that still stops bullets, or right behind one?
+    function covered(us, o, x, y) {
+      for (const b of us) {
+        if (b.shield <= 0 || b.blind > 0) continue;
+        if (b === o) return true;
+        const dx = x - b.x, dy = y - b.y, d = Math.sqrt(dx * dx + dy * dy);
+        if (d > 1e-6 && d <= RULES.apart.shield && -(dx * b.fx + dy * b.fy) / d >= SHIELD_ARC) return true;
+      }
+      return false;
+    }
+    // How far this operator may go this turn in the direction (ux, uy), v at the most.
+    function room(us, o, ux, uy, v) {
+      const go = o.want.go, keep = RULES.apart.keep;
+      for (const m of us) {
+        if (m === o || o.safe && m.safe) continue;
+        const dx = m.x - o.x, dy = m.y - o.y, d = Math.sqrt(dx * dx + dy * dy), to = m.want.go;
+        if (d >= keep + v || dx * ux + dy * uy < 0.5 * d) continue; // far enough, or not in front
+        if (to && within(to, go[0], go[1], 0.75) && within(go, o.x, o.y, keep)) continue; // both sent to one place, and nearly there
+        const ahead = to && (m.pace !== 'still' || m.held > 0) && m.mx * ux + m.my * uy > 0.5 && o.held < 10; // nobody waits longer than a second at a time
+        const follow = !to && o.want.told && within(go, m.x, m.y, 1);
+        if ((ahead || follow) && clearLine(F, o.x, o.y, m.x, m.y, 1, true, true)) v = Math.min(v, Math.max(0, d - keep));
+      }
+      return v;
+    }
+
+    function goTo(side, o, tx, ty, pace, us) {
       const dl = open(side), dr = open(1 - side);
       let k = tileOf(F, tx, ty);
       if (k < 0 || F.solid[k] || (F.door[k] === 1 && !dl) || (F.door[k] === 2 && !dr)) { k = freeTile(F, tx, ty); tx = cx(F, k); ty = cy(F, k); }
@@ -6178,7 +6212,8 @@ void main() {
       }
       dx = gx - o.x; dy = gy - o.y; d = Math.sqrt(dx * dx + dy * dy);
       if (d < 1e-6) return false;
-      const v = Math.min(d, RULES.pace[pace].speed / RULES.turnsPerSecond);
+      const full = Math.min(d, RULES.pace[pace].speed / RULES.turnsPerSecond), v = us ? room(us, o, dx / d, dy / d, full) : full;
+      if (v === full) o.held = 0; else if (v < 0.02) { o.held++; o.mx = dx / d; o.my = dy / d; return false; }
       const nx = o.x + dx / d * v, ny = o.y + dy / d * v;
       if (blocked(F, tileOf(F, nx, ny), 1, dl, dr)) {
         // Wedged on a corner the offset lines missed: after thirty seconds standing against it,
@@ -6269,15 +6304,20 @@ void main() {
           if (ax * ax + ay * ay > 0.3) { go = spot; if (!q) pace = 'run'; }
           else { go = null; o.work = true; look = [DOOR_X + 3, 0]; if (o.blind === 0 && door.state !== 'set') working = true; }
         }
-        // movement
-        const px = o.x, py = o.y;
-        let moved = false;
         if (sensor) { go = null; o.sensor++; } else o.sensor = 0;
-        if (go) moved = goTo(side, o, go[0], go[1], pace);
+        o.fireHold = hold || o.work || sensor;
+        o.want = { hold, target: q ? q.target : -1, look, moved: false, go, pace, told: !!q };
+      }
+      // movement, once everybody knows where they are going
+      const spread = door.state === 'open' && RULES.apart.keep > 0; // keep 0 switches it off, and every match is the one it was before
+      if (spread) for (const o of others) o.safe = covered(others, o, o.x, o.y) || !!o.want.go && covered(others, o, o.want.go[0], o.want.go[1]);
+      for (const o of others) {
+        const go = o.want.go, pace = o.want.pace, px = o.x, py = o.y;
+        let moved = false;
+        if (go) moved = goTo(side, o, go[0], go[1], pace, spread ? others : null); else o.held = 0;
         o.pace = moved ? pace : 'still';
         o.still = moved ? 0 : o.still + 1;
-        o.fireHold = hold || o.work || sensor;
-        o.want = { hold, target: q ? q.target : -1, look, moved };
+        o.want.moved = moved;
         // footsteps
         if (moved && RULES.pace[pace].noise && (M.turn + o.id) % 4 === 0) emit(side, 'steps', o.x, o.y, RULES.pace[pace].noise);
         o.px = px; o.py = py;
@@ -6287,9 +6327,13 @@ void main() {
         const p = us[a], q = us[b];
         if (!p.up || !q.up) continue;
         const dx = q.x - p.x, dy = q.y - p.y, d = Math.sqrt(dx * dx + dy * dy);
-        if (d >= 0.7) continue;
+        if (d >= (spread ? RULES.apart.keep : 0.7)) continue;
         const ux = d > 1e-6 ? dx / d : 0, uy = d > 1e-6 ? dy / d : 1, s = (0.7 - d) * 0.3;
-        shove(side, p, -ux * s, -uy * s); shove(side, q, ux * s, uy * s);
+        if (s > 0) { shove(side, p, -ux * s, -uy * s); shove(side, q, ux * s, uy * s); }
+        if (!spread || p.safe && q.safe || !clearLine(F, p.x, p.y, q.x, q.y, 1, true, true)) continue;
+        const e = Math.min(RULES.apart.step, (RULES.apart.keep - d) * 0.3);
+        if (idle(p)) stepBack(side, p, -ux * e, -uy * e);
+        if (idle(q)) stepBack(side, q, ux * e, uy * e);
       }
       // the door itself
       if (door.state !== 'open') {
@@ -6323,6 +6367,16 @@ void main() {
       const nx = o.x + dx, ny = o.y + dy, dl = open(side), dr = open(1 - side), m = 0.22;
       for (const [a, b] of [[m, m], [m, -m], [-m, m], [-m, -m]]) if (blocked(F, tileOf(F, nx + a, ny + b), 1, dl, dr)) return;
       o.x = nx; o.y = ny;
+    }
+
+    const idle = o => !o.want.moved && !o.work && (!o.want.go || o.held > 0); // standing, and not on a place they were sent to
+    function stepBack(side, o, dx, dy) {
+      const x = o.x, y = o.y; shove(side, o, dx, dy);
+      if (o.x !== x || o.y !== y) return;
+      // something solid behind them: along it instead, the longer way first
+      const n = Math.sqrt(dx * dx + dy * dy), sx = dx < 0 ? -n : n, sy = dy < 0 ? -n : n, flat = Math.abs(dx) > Math.abs(dy);
+      shove(side, o, flat ? sx : 0, flat ? 0 : sy);
+      if (o.x === x && o.y === y) shove(side, o, flat ? 0 : sx, flat ? sy : 0);
     }
 
     function pickTarget(side, o, want) {
@@ -10377,7 +10431,7 @@ const team = {
 return team;
 } }
 ];</script>
-<script>const MATCHUPS = {"seriesPerPair":24,"wins":{"starter":{"thunderclap":4,"hammerfall":5,"night-latch":3,"tortoise":4,"crosscut":3,"linchpin":1,"nyx":4},"thunderclap":{"starter":20,"hammerfall":15,"night-latch":12,"tortoise":17,"crosscut":12,"linchpin":13,"nyx":11},"hammerfall":{"starter":18,"thunderclap":14,"night-latch":15,"tortoise":10,"crosscut":11,"linchpin":10,"nyx":8},"night-latch":{"starter":18,"thunderclap":16,"hammerfall":15,"tortoise":8,"crosscut":15,"linchpin":13,"nyx":11},"tortoise":{"starter":16,"thunderclap":10,"hammerfall":9,"night-latch":11,"crosscut":5,"linchpin":3,"nyx":12},"crosscut":{"starter":22,"thunderclap":13,"hammerfall":9,"night-latch":17,"tortoise":14,"linchpin":8,"nyx":10},"linchpin":{"starter":22,"thunderclap":12,"hammerfall":11,"night-latch":12,"tortoise":16,"crosscut":14,"nyx":13},"nyx":{"starter":21,"thunderclap":16,"hammerfall":11,"night-latch":13,"tortoise":5,"crosscut":11,"linchpin":10}}};</script>
+<script>const MATCHUPS = {"seriesPerPair":96,"wins":{"starter":{"thunderclap":8,"hammerfall":13,"night-latch":5,"tortoise":4,"crosscut":12,"linchpin":20,"nyx":25},"thunderclap":{"starter":89,"hammerfall":54,"night-latch":47,"tortoise":54,"crosscut":49,"linchpin":48,"nyx":37},"hammerfall":{"starter":87,"thunderclap":53,"night-latch":57,"tortoise":76,"crosscut":48,"linchpin":57,"nyx":33},"night-latch":{"starter":82,"thunderclap":53,"hammerfall":27,"tortoise":38,"crosscut":58,"linchpin":48,"nyx":45},"tortoise":{"starter":88,"thunderclap":50,"hammerfall":33,"night-latch":58,"crosscut":33,"linchpin":24,"nyx":64},"crosscut":{"starter":80,"thunderclap":47,"hammerfall":53,"night-latch":38,"tortoise":63,"linchpin":57,"nyx":48},"linchpin":{"starter":76,"thunderclap":39,"hammerfall":50,"night-latch":49,"tortoise":80,"crosscut":46,"nyx":56},"nyx":{"starter":67,"thunderclap":69,"hammerfall":75,"night-latch":53,"tortoise":27,"crosscut":46,"linchpin":37}}};</script>
 <script>/* What the newer buildings look like: their light, their floors and what stands in them.
    The plan decides where things are; the letters in it say what each thing is. */
 const Sets = (() => {
@@ -13041,8 +13095,8 @@ const Sound = (() => {
   // ------------------------------------------- what the setup screen is set up for
   const MAPNAME = id => E.getFloor(id).name, INMAP = id => (Buildings.number(id) ? '' : 'the ') + MAPNAME(id), dayWord = r => r.w === 1 ? `won ${r.s[0]}\u2013${r.s[1]}` : r.w === 0 ? `lost ${r.s[0]}\u2013${r.s[1]}` : `level ${r.s[0]}\u2013${r.s[1]}`;
   function restore() { who4 = store.get('who', '0'); pickA = fixPick(store.get('a', 'thunderclap')); pickB = fixPick(store.get('b', 'night-latch')); seed = store.get('seed', 81); maps = dealt(store.get('maps', null)); lists(); if (sidesSeg) sidesSeg(); }
-  function leaveMode() { if (!mode) return; mode = null; restore(); paintBar(); }
-  function enter(m) { if (live) quitLive(false); if (challenge) dropChallenge(); mode = m; clockId++; viewer.play(false); }
+  function leaveMode() { if (!mode) return; mode = null; E.RULES.apart.keep = 2; restore(); paintBar(); }
+  function enter(m) { if (live) quitLive(false); if (challenge) dropChallenge(); mode = m; E.RULES.apart.keep = m && m.kind === 'reel' && m.reel.rules !== E.RULES.version ? 0 : 2; clockId++; viewer.play(false); }
   // The bar over the setup: who is on the other side and what it is about, with the measured line for the squad you would bring.
   function paintBar() {
     const bar = $('chbar'), out = t => `<button class="two" id="chclear">${t}</button>`, lock = !!mode; $('setup').classList.toggle('locked', lock); $('setup').classList.toggle('free', solo()); $('ta').disabled = lock && mode.kind === 'reel'; $('tb').disabled = lock && !solo(); let html = '';
