@@ -276,7 +276,7 @@ select option{background:#0e1426;color:var(--ink);font:16px var(--text);text-tra
   <div id="choose"><div id="broutes"><p><b class="c">Routes</b><span id="brsay"></span></p><button class="two" id="bdraw">Draw your own</button><button class="two" id="bstrat">Strategies</button></div><div class="ways" id="ways" role="radiogroup" aria-label="Plan"></div><div class="seg" id="methods" role="radiogroup" aria-label="Breach"></div><p class="cline" id="wayline"></p><p id="purse" role="status"><b class="c">Purse</b><span id="pursebar" aria-hidden="true"></span><span id="pursesay"></span></p><div id="gear" role="group" aria-label="Guns and gear, tap to change"></div><p class="cline" id="gearline"></p></div>
   <div id="pass" hidden></div>
   <p class="cline" id="lwait" role="status" hidden></p>
-  <div id="bacts"><button class="two" id="breplay">Watch that again</button><button class="go" id="bgo">Start now</button><button class="two snd"></button></div>
+  <div id="bacts"><button class="two" id="bquit">End series</button><button class="two" id="breplay">Watch that again</button><button class="go" id="bgo">Start now</button><button class="two snd"></button></div>
   <span id="ctell" class="sr" role="status"></span>
  </section>
  <section class="card" id="play" hidden aria-label="Playback">
@@ -312,7 +312,7 @@ select option{background:#0e1426;color:var(--ink);font:16px var(--text);text-tra
  <p class="cline" id="gsay"></p>
  <div id="glist" class="shelf"></div>
 </div></section>
-<section class="sheet" id="board" hidden aria-label="Draw the routes"><header><div><h2>Draw the routes</h2><p id="bdwhere"></p></div><button id="bdcount" hidden aria-label="Hold the clock"><span class="c" id="bdnum"></span><small id="bdword"></small></button><button class="go" id="bddone">Done</button></header>
+<section class="sheet" id="board" hidden aria-label="Draw the routes"><header><div><h2>Draw the routes</h2><p id="bdwhere"></p></div><button id="bdcount" hidden aria-label="Hold the clock"><span class="c" id="bdnum"></span><small id="bdword"></small></button><button class="two" id="bdcancel">Back</button><button class="go" id="bddone">Done</button></header>
  <div id="bdwrap"><canvas id="bdplan" aria-label="The building from above. Draw with a finger"></canvas></div>
  <div id="bdwho" role="group" aria-label="Whose route"></div><p id="bdsay" role="status"></p>
  <div id="bdtools"><div id="bdways" role="group" aria-label="Ways up the outside" hidden></div><div class="seg" id="bdpace" role="group" aria-label="How they move"></div><button class="two" id="bdundo"></button><button class="two" id="bderase">Erase</button><button class="two" id="bdclear">Clear all</button></div>
@@ -13335,7 +13335,7 @@ const Board = (() => {
     $('bdsecs').onclick = e => { const b = e.target.closest('button'); if (!b) return; keep(); plan[who].at[pick].wait = +b.dataset.w; settle(); };
     $('bdnowait').onclick = () => { keep(); const p = plan[who].at[pick]; p.wait = null; p.look = null; pick = -1; tidy(); settle(); }; $('bdok').onclick = () => { pick = -1; note = ''; settle(); };
     $('bdundo').onclick = () => { if (!past.length) return; plan = JSON.parse(past.pop()); pick = -1; note = ''; settle(); }; $('bderase').onclick = () => { if (!plan[who]) return; keep(); plan[who] = null; pick = -1; say(`${o.names[who]} follows the squad\u2019s own plan. Draw to change that.`); settle(); };
-    $('bdclear').onclick = () => { if (!plan.some(Boolean)) return; keep(); plan = [null, null, null, null, null]; pick = -1; say('All clear. Undo brings it back.'); settle(); }; $('bddone').onclick = () => close(); $('bdcount').onclick = () => { if (o && o.hold) o.hold(); };
+    $('bdclear').onclick = () => { if (!plan.some(Boolean)) return; keep(); plan = [null, null, null, null, null]; pick = -1; say('All clear. Undo brings it back.'); settle(); }; $('bddone').onclick = () => close(); $('bdcancel').onclick = () => close(false); $('bdcount').onclick = () => { if (o && o.hold) o.hold(); };
   }
   wire(); Object.defineProperty(window, 'TD_BOARD', { get: () => o && { text: text(), who, pick, undo: past.length, note: $('bdsay').textContent, at: (x, y) => { const p = T.to([x, y]), r = $('bdplan').getBoundingClientRect(); return [r.left + p[0], r.top + p[1]]; } } }); // for tests: where a spot of the building is on the screen
   return { open, close, get on() { return !!o; } };
@@ -13576,7 +13576,7 @@ const Sound = (() => {
     const S = ser.S, n = S.played.length + 1; set = [mineTo(0) ? opening(0) : null, mineTo(1) ? opening(1) : null]; turnOf = who4 === 'both' ? 0 : who4 === '1' ? 1 : 0;
     const swap = viewer.stage !== ser.next.floor; if (swap) await fade(); if (live) waitClock(); show('break'); banner(n); breakView(); run.held = false; /* from here on a tap on the clock counts, also before it has begun to run */ $('break').scrollTop = 0; await nap(30); if (here !== ser || state !== 'break' || !ser.next) return; /* somebody was quicker than the picture */ preview(set.map((c, s) => (who4 === 'both' && s !== turnOf ? null : c))); $('shade').className = ''; room(); if (live) { waitClock(); live.L.here(n); } else if (solo()) clockId++; else if (who4 === 'both') pass(0); else tickDown();
   }
-  function breakView() {
+  function breakView() { $('bquit').hidden = !!live; text($('bquit'), mode && mode.kind === 'gauntlet' ? 'Give up' : solo() ? 'Stop' : 'End series');
     const S = ser.S, m = S.played[S.played.length - 1], n = S.played.length + 1, choosing = who4 !== 'none', s = turnOf;
     $('count').hidden = solo(); $('btally').innerHTML = solo() ? '<b class="c">Save the hostages</b>' : `<span class="c" style="color:var(--blue)">${esc(ser.names[0])}</span><b class="c">${S.score[0]} : ${S.score[1]}</b><span class="c" style="color:var(--red)">${esc(ser.names[1])}</span>`;
     if (m) { const x = explain(m); text($('blast'), `${x.head === 'Level' ? 'Level' : x.head.replace(' wins', ' won')} on ${E.getFloor(m.floor).name}. ${x.why || x.line}` + (m.result.winner === null ? ' It counts for nobody.' : '')); } else text($('blast'), solo() ? `The yellow marks are the people you came for. ${cap(NUMBER[ser.S.guards])} guards are in there with them, you don\u2019t know where. No clock runs until you go in.${ser.S.at.close ? ' One hostage is right behind your door: a charge would kill them.' : ''}` : E.getFloor(ser.next.floor).about);
@@ -14083,7 +14083,7 @@ const Sound = (() => {
   };
   async function useStrat(t) {
     const keep = Object.assign({ name: t.name }, planOf(t)); if (fixed() && t.map !== maps[0]) return; if (state === 'break' && ser.next && t.map === ser.next.floor && (sameSquad(t, ser.squads[turnOf]) || !free())) { // it fits where we are
-      const s = turnOf, same = sameSquad(t, ser.squads[s]); if (!same) keep.approach = set[s].approach; ser.keep[s] = keep; set[s] = opening(s); $('strats').hidden = true; choices(); preview(set.map((c, k) => k === s ? c : null)); room(); return;
+      const s = turnOf, same = sameSquad(t, ser.squads[s]); if (!same) keep.approach = set[s].approach; const before = JSON.stringify([set[s].approach, set[s].breach, set[s].kit, set[s].gun, set[s].drawn || null]); ser.keep[s] = keep; set[s] = opening(s); $('strats').hidden = true; choices(); preview(set.map((c, k) => k === s ? c : null)); room(); const after = JSON.stringify([set[s].approach, set[s].breach, set[s].kit, set[s].gun, set[s].drawn || null]); $('bcoach').hidden = false; $('bcoach').innerHTML = !same ? `<b>Strategy:</b> the routes from ${esc(t.name)} are on. Your plan and gear stay as they were.` : before === after ? `<b>Strategy:</b> ${esc(t.name)} is on. It matches what you already had set, so nothing needed to change.` : `<b>Strategy:</b> ${esc(t.name)} is on: ${esc(stratLine(t))}.`; return;
     }
     if (!free()) return; const go = state === 'break'; $('strats').hidden = $('lab').hidden = true; clockId++; if (state !== 'setup') { viewer.play(false); show('setup'); } if (mode && !solo() && !(t.map === maps[0] && mode.kind !== 'reel')) leaveMode(); if (challenge && t.map !== maps[0]) dropChallenge();
     if (who4 === 'none') { who4 = '0'; store.set('who', who4); if (sidesSeg) sidesSeg(); } const s = challenge ? 1 - challenge.side : who4 === '1' ? 1 : 0; let id = t.squad; if (t.code) { const q = shelf.find(q => codeKey(q.code) === codeKey(t.code)) || (r => r && r.row)(shelve(t.code, t.sname)); id = q ? 'my:' + q.id : 'starter'; }
@@ -14283,6 +14283,7 @@ const Sound = (() => {
     speedSeg = seg($('speed'), [[.5, '½×'], [1, '1×'], [2, '2×'], [4, '4×']], () => viewer.speed, v => { if (viewer.follow) live.L.speed(M.number, +v); else viewer.speed = +v; }); viewSeg = seg($('eyes'), [['all', 'All'], [0, 'Blue sees'], [1, 'Red sees'], ['free', 'Free'], ['eyes', 'First person']], viewNow, setView);
     $('eout').onclick = () => look(null); $('eprev').onclick = () => step(-1); $('enext').onclick = () => step(1); for (const r of ['rb', 'rr']) { const go = e => { const u = e.target.closest('.u'); if (!u || state !== 'play') return; const k = +u.dataset.k, st = viewer.state(); if (viewer.me && viewer.me.k === k) look(null); else if (!st || st[k].up) look(k); }; $(r).onclick = go; $(r).onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(e); } }; }
     $('back').onclick = () => { if (replay) { viewer.play(false); ended(); return; } if (live) { quitLive(); return; } if (!mode) fresh(); toSetup(); };
+    $('bquit').onclick = () => { if (live) return; if (!mode) fresh(); toSetup(); };
     $('turnb').onclick = () => { const T = M && Extras.turn(M); if (!T || viewer.follow) return; viewer.seek(Math.max(0, T.t - 10)); viewer.play(true); pp(); say(T.first ? 'The first one down' : `It turned here: ${SIDE[T.side]} loses ${NUMBER[T.n]}`, 1 - T.side, 4200); };
     requestAnimationFrame(() => setTimeout(async () => { show('setup'); await newSeries(); room(); $('wait').hidden = true; window.TD_READY = true; await arrive(true); }, 30));
     addEventListener('hashchange', () => arrive(false));
