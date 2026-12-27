@@ -486,7 +486,7 @@ select option{background:#0e1426;color:var(--ink);font:16px var(--text);text-tra
 <li><code>map.climbs</code>, <code>map.theirClimbs</code>: the ways up the outside, often none. See Climbing.</li>
 <li><code>map.rows</code>: one letter per square metre. <code>#</code> wall, <code>o</code> low cover, <code>.</code> floor, <code>,</code> yard, <code>D</code> door. <code>map.left</code> and <code>map.bottom</code> are the position of its first corner, or use <code>tile(x, y)</code>.</li>
 </ul>
-<p>Write places as a share of the building, like <code>[map.inside.right * 0.4, 0]</code>, and one plan fits all of them. Walls stop feet, eyes and bullets. Low cover stops feet only, and an operator with it between them and the shooter is hit about a third as often.</p>
+<p>Write places as a share of the building, like <code>[map.inside.right * 0.4, 0]</code>, and one plan fits all of them. Walls stop feet, eyes and bullets. A person in the way stops a bullet too: a shot meets the first body on its line, so nobody can be hit through the person in front of them. Your own people in the line hold your fire — a shield bearer is the one exception, low behind the shield, and your people can fire over them. Low cover stops feet only, and an operator with it between them and the shooter is hit about a third as often.</p>
 <h3>The breach</h3>
 <p>Set in the plan, before the map. It is the same choice for both sides and it costs time or silence.</p>
 <div class="scroll"><table>
@@ -1025,7 +1025,7 @@ Don't learn them by heart. Your code gets the map as `map`, and the same thing a
 - `map.climbs`, `map.theirClimbs`: the ways up the outside, often none. See Climbing.
 - `map.rows`: one letter per square metre. `#` wall, `o` low cover, `.` floor, `,` yard, `D` door. `map.left` and `map.bottom` are the position of its first corner, or use `tile(x, y)`.
 
-Write places as a share of the building, like `[map.inside.right * 0.4, 0]`, and one plan fits all of them. Walls stop feet, eyes and bullets. Low cover stops feet only, and an operator with it between them and the shooter is hit about a third as often.
+Write places as a share of the building, like `[map.inside.right * 0.4, 0]`, and one plan fits all of them. Walls stop feet, eyes and bullets. A person in the way stops a bullet too: a shot meets the first body on its line, so nobody can be hit through the person in front of them. Your own people in the line hold your fire — a shield bearer is the one exception, low behind the shield, and your people can fire over them. Low cover stops feet only, and an operator with it between them and the shooter is hit about a third as often.
 
 ## The breach
 
@@ -5642,7 +5642,7 @@ void main() {
 
   // ------------------------------------------------------------------ rules
   const RULES = {
-    version: '3.0',
+    version: '3.1',
     turnsPerSecond: 10,
     matchTurns: 900,
     squad: 5,
@@ -5671,6 +5671,7 @@ void main() {
     cost: { rifle: 2, shotgun: 2, sniper: 3, pistol: 1, shield: 2, sensor: 1, flash: 0, smoke: 0 },
     // an execution: within reach, a clear line, and the other one busy or unaware. No shot, no noise, and then `busy` turns with full hands
     knife: { reach: 1.2, busy: 10, cone: 120 },
+    bodies: 1, // a shot meets the first body on its line, friend or foe (3.1)
     // a way up the outside of a building, on the squad's own side
     climb: { turns: 30, down: 20, noise: 9, hatch: 70, hatchNoise: 4 },
     nest: { reach: 1.5, sniper: 1 },
@@ -5699,11 +5700,12 @@ void main() {
   //   None of them has a sniper, a shotgun, a purse, a knife or a way up the wall.
   const OLDER = {}, LATER = ['sniper', 'shotgun', 'guns', 'purse', 'cost', 'knife', 'climb', 'nest'];
   function rulesFor(version) {
-    const v = version === undefined || version === null || /^[3-9]/.test(version) ? RULES.version : ['2.0', '2.1', '2.2'].indexOf(String(version)) >= 0 ? String(version) : '2.1';
+    const v = ['2.0', '2.1', '2.2', '3.0'].indexOf(String(version)) >= 0 ? String(version) : version === undefined || version === null || /^[3-9]/.test(version) ? RULES.version : '2.1';
     if (v === RULES.version) return RULES;
     if (OLDER[v]) return OLDER[v];
-    const R = {}; for (const k of Object.keys(RULES)) if (LATER.indexOf(k) < 0) R[k] = RULES[k]; // the parts that never changed are the same objects
-    R.version = v; R.apart = Object.assign({}, RULES.apart, v === '2.0' ? { keep: 0 } : {}); R.hit = Object.assign({}, RULES.hit, v === '2.2' ? {} : { cover: 0.5 });
+    const strip = v === '3.0' ? ['bodies'] : LATER.concat('bodies');
+    const R = {}; for (const k of Object.keys(RULES)) if (strip.indexOf(k) < 0) R[k] = RULES[k]; // the parts that never changed are the same objects
+    R.version = v; R.apart = Object.assign({}, RULES.apart, v === '2.0' ? { keep: 0 } : {}); R.hit = Object.assign({}, RULES.hit, v === '2.0' || v === '2.1' ? { cover: 0.5 } : {});
     return (OLDER[v] = R);
   }
   // What five operators carry, and what it costs. A shield leaves one hand, so its bearer has a pistol whatever was asked for.
@@ -6885,13 +6887,15 @@ void main() {
         if (o.reload === 0 && (o.ammo === 0 || (o.quiet > 20 && o.ammo <= o.gun.mag / 2)) && !o.busy && !o.work) { o.reload = o.gun.reload; continue; }
         if (o.aimAt >= 0 && !(foe[o.aimAt].up && o.seen[o.aimAt])) o.aimAt = -1;
         if (o.fireHold || o.blind || o.busy || o.reload || o.cool || o.ammo <= 0 || o.aimAt < 0) continue;
-        const e = foe[o.aimAt];
+        let e = foe[o.aimAt];
         if (o.see[e.id] <= o.need[e.id]) continue;
-        const ex = -e.x, ey = -e.y, dx = ex - o.x, dy = ey - o.y, d = Math.sqrt(dx * dx + dy * dy) || 1e-6;
+        let ex = -e.x, ey = -e.y; const dx = ex - o.x, dy = ey - o.y; let d = Math.sqrt(dx * dx + dy * dy) || 1e-6;
         const ux = dx / d, uy = dy / d;
         if (ux * o.fx + uy * o.fy < AIMED) continue;
         if (!o.high && !e.high && inTheWay(us, o, ux, uy, d)) continue;
         if (people && people.inTheWay(side, o, ux, uy, d)) continue;
+        // A shot meets the first body on its line. An enemy standing in the way is the one it can hit; the one behind him is behind a person. (3.1; before, shots flew through the foe's own people to reach the one aimed at.)
+        if (RULES.bodies && !o.high && !e.high) { let bb = null, bt = d; for (const m of foe) { if (m === e || !m.up || m.high) continue; const mx = -m.x, my = -m.y, ax = mx - o.x, ay = my - o.y, t = ax * ux + ay * uy; if (t < 0.2 || t >= bt) continue; const c = ax * uy - ay * ux; if (c * c < 0.1225) { bb = m; bt = t; } } if (bb) { e = bb; ex = -e.x; ey = -e.y; d = bt; } }
         // From a nest everything is as good as a third nearer, and whoever stands on one is as good as a third nearer to everybody else. A sniper up there reaches as far as anybody, but hits no better than from the floor: the telescope is what makes it near.
         const D = o.high || e.high ? d / RULES.nest.reach : d, hitD = o.high && !e.high && o.gun === RULES.sniper ? d / RULES.nest.sniper : D;
         if (o.gun.reach && D > o.gun.reach) continue;
@@ -14041,7 +14045,8 @@ const Sound = (() => {
     const r = { v: 1, rules: S.record().rules || E.RULES.version, seed: S.seed, map: S.maps[0], squads: ser.squads.map((q, s) => { const hit = q.make ? q : matchBuiltIn(q.code); return hit ? { id: hit.id, name: ser.names[s] } : { id: 'custom', name: ser.names[s], code: q.code }; }), choices: S.played.map(m => m.choices), maps: S.played.map(m => [m.result.winner, m.result.turn]), who }; if (S.bestOf === 5) r.bestOf = 5;
     return here() + '#w=' + await Extras.packReel(r);
   }
-  async function openReel(w) { enter({ kind: 'reel', reel: w, squads: w.squads.map(q => q.id === 'custom' ? { id: 'custom', name: q.name, code: q.code } : older(w.rules) ? OLD(q.id) : BUILT.find(b => b.id === q.id)) }); who4 = 'none'; seed = w.seed; maps = oneMap(w.map); lists(); show('setup'); await newSeries(); room(); }
+  // LEGACY is the squads of before the purse (pre-3.0). A 3.0 reel was made by the built-ins as they stand, so it keeps them.
+  async function openReel(w) { enter({ kind: 'reel', reel: w, squads: w.squads.map(q => q.id === 'custom' ? { id: 'custom', name: q.name, code: q.code } : older(w.rules) && !E.rulesFor(w.rules).purse ? OLD(q.id) : BUILT.find(b => b.id === q.id)) }); who4 = 'none'; seed = w.seed; maps = oneMap(w.map); lists(); show('setup'); await newSeries(); room(); }
 
   // ------------------------------------------------------- drawing the routes
   // The board covers the break while the clock runs on. What is on it when it closes, by the button or by the clock, is what they walk.
