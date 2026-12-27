@@ -362,7 +362,7 @@ select option{background:#0e1426;color:var(--ink);font:16px var(--text);text-tra
 <ul>
 <li>The first squad to win two maps wins the series. Every map is the same building, so what you learned on the last map still holds — the break between maps is where you adjust. A challenge or a live room can be made best of five instead: first to three, still one building.</li>
 <li>A level map counts for nobody and one more building is played, five at the very most.</li>
-<li>Before each map there are 20 seconds to choose. Whoever is watching can change one squad&#39;s plan, breach and gear for the next map, or play both sides on one screen. Whatever is on the screen when the time runs out is what they play. If nobody touched it, that is the squad&#39;s own pick.</li>
+<li>Before each map there are 30 seconds to choose. Whoever is watching can change one squad&#39;s plan, breach and gear for the next map, or play both sides on one screen. Whatever is on the screen when the time runs out is what they play. If nobody touched it, that is the squad&#39;s own pick.</li>
 <li>Neither side sees what the other chose until the doors. The clock stops while the page is hidden or held.</li>
 <li>Same maps, new luck: the same squads and buildings again, with new dice for every shot. Close fights can go the other way. The same seed with the same choices always gives the same series.</li>
 </ul>
@@ -801,7 +801,7 @@ Two squads of five. One building with two doors, one at each end. Each squad sta
 
 - The first squad to win two maps wins the series. Every map is the same building, so what you learned on the last map still holds — the break between maps is where you adjust. A challenge or a live room can be made best of five instead: first to three, still one building.
 - A level map counts for nobody and one more building is played, five at the very most.
-- Before each map there are 20 seconds to choose. Whoever is watching can change one squad's plan, breach and gear for the next map, or play both sides on one screen. Whatever is on the screen when the time runs out is what they play. If nobody touched it, that is the squad's own pick.
+- Before each map there are 30 seconds to choose. Whoever is watching can change one squad's plan, breach and gear for the next map, or play both sides on one screen. Whatever is on the screen when the time runs out is what they play. If nobody touched it, that is the squad's own pick.
 - Neither side sees what the other chose until the doors. The clock stops while the page is hidden or held.
 - Same maps, new luck: the same squads and buildings again, with new dice for every shot. Close fights can go the other way. The same seed with the same choices always gives the same series.
 
@@ -5431,7 +5431,7 @@ void main() {
     noise: { shot: 60, flash: 40, smoke: 14, blast: 200 },
     wallMuffle: 1.8,
     strikes: 10,
-    series: { toWin: 2, maxMaps: 5, breakSeconds: 20 }
+    series: { toWin: 2, maxMaps: 5, breakSeconds: 30 }
   };
 
   // --------------------------------------------------- arithmetic that repeats
